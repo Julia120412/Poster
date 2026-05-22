@@ -1,36 +1,140 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Калькулятор комерційних пропозицій Poster
 
-## Getting Started
+Веб-додаток для генерації PDF-пропозицій для клієнтів Poster. Дозволяє розрахувати вартість тарифів, додаткових модулів, послуг та обладнання залежно від регіону та сформувати готову комерційну пропозицію у форматі PDF.
 
-First, run the development server:
+## 🚀 Технології
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Next.js 15** (App Router)
+- **React + TypeScript**
+- **Tailwind CSS** — стилізація інтерфейсу
+- **pdf-lib** — генерація та маніпуляція PDF
+- **XLSX** — імпорт прайсу з Excel
+
+## 📁 Структура проєкту
+
+```
+src/
+├── app/                    # Next.js App Router
+│   ├── (app)/              # Група маршрутів з layout
+│   │   ├── page.tsx        # Головна сторінка (форма вибору)
+│   │   └── calc/[region]/  # Калькулятор для регіону
+│   ├── api/                # API маршрути
+│   │   ├── auth/           # Автентифікація
+│   │   ├── pdf/            # Генерація PDF (UA / Region)
+│   │   └── pricing/        # Отримання даних прайсу
+│   └── login/              # Сторінка входу
+├── lib/                    # Бізнес-логіка
+│   ├── auth/               # Сесії та JWT
+│   ├── pdf/                # Білдери PDF
+│   └── pricing/            # Розрахунок цін
+├── types/                  # TypeScript типи
+public/
+├── templates/              # PDF-шаблони для складання
+│   ├── regions/            # Шаблони для регіонів (CIS, Euro, тощо)
+│   └── ua/                 # UA-шаблони (тарифи, аддони, extras)
+└── fonts/                  # Шрифти для PDF (DejaVu LGC)
+data/
+└── pricing.json            # Прайс-лист (генерується з Excel)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🌍 Регіони
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Регіон | Код | Валюта | Особливості |
+|--------|-----|--------|-------------|
+| Україна | `UA` | грн | Повний функціонал + обладнання |
+| CIS | `CIS` | $ | — |
+| Європа | `Euro` | € | — |
+| Світ | `World` | $ | — |
+| Казахстан | `KZ` | ₸ | — |
+| Польща | `PL` | zł | — |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🔧 Налаштування
 
-## Learn More
+### 1. Змінні оточення
 
-To learn more about Next.js, take a look at the following resources:
+Створи файл `.env.local` у корені проєкту:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```env
+# Обов'язково
+JWT_SECRET=your-secret-key-min-32-chars-long-here
+APP_PASSWORD=your-admin-password
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Опціонально
+NODE_ENV=development
+```
 
-## Deploy on Vercel
+### 2. Прайс-лист
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Підготуй файл `Poster Pricing Config.xlsx` у корені проєкту з листами:
+- **Tariffs** — тарифи по регіонах
+- **Addons** — додаткові модулі
+- **Extra** — додаткові послуги
+- **Equipment** — обладнання (тільки UA)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Згенеруй `data/pricing.json`:
+```bash
+npx ts-node scripts/pricing-xlsx-to-json.ts
+```
+
+### 3. PDF-шаблони
+
+Розмісти готові PDF-шаблони у відповідні папки `public/templates/`:
+- `regions/{CIS,Euro,KZ,PL,World}.pdf` — для міжнародних регіонів
+- `ua/` — українські шаблони (core, tariffs, addons, extras, upsell, final)
+
+## 🖥️ Запуск
+
+```bash
+# Встановлення залежностей
+npm install
+
+# Режим розробки
+npm run dev
+
+# Білд для продакшну
+npm run build
+
+# Старт продакшн-білду
+npm start
+```
+
+Додаток буде доступний за адресою `http://localhost:3000`
+
+## 🔐 Автентифікація
+
+- Вхід за email `@joinposter.com` + пароль із `APP_PASSWORD`
+- JWT-сесія на 8 годин
+- Автоматичний редирект неавторизованих користувачів на `/login`
+
+## 📄 Генерація PDF
+
+### Для України (`/api/pdf/ua`)
+- Складає PDF з шаблонів: обкладинка → таблиця pricing → обладнання → тариф → extras → аддони → what-you-get → апсейли → фінальний блок
+- Динамічні таблиці з цінами накладаються на шаблони
+
+### Для регіонів (`/api/pdf/region`)
+- Використовує єдиний шаблон регіону
+- Малює таблицю підписки прямо на PDF-сторінці
+
+## 🧮 Логіка розрахунку
+
+| Компонент | Формула |
+|-----------|---------|
+| Тариф | `ціна_за_місяць × заклади × місяці` (річна ціна при 12 міс) |
+| Аддони (quantity) | `ціна × кількість × місяці` |
+| Аддони (boolean) | фіксована ціна (разово) |
+| P&L звіт | `ціна + (кількість-1) × 50%_ціни` |
+| Premium підтримка | залежить від кількості терміналів |
+| Обладнання | `ціна × кількість` (тільки UA) |
+
+## 🛠️ Корисні скрипти
+
+```bash
+# Перевірка наявності всіх PDF-шаблонів
+npx ts-node scripts/check-files.ts
+```
+
+## 📝 Ліцензія
+
+Внутрішній інструмент компанії Poster. Всі права захищені.
+```
